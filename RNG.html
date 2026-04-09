@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Luck RNG | v0.5.1 (The Lexicon)</title>
+    <style>
+        :root {
+            --common: #95a5a6; --uncommon: #2ecc71; --rare: #3498db;
+            --epic: #9b59b6; --legendary: #f1c40f; --mythic: #e74c3c;
+            --godly: #fd79a8; --celestial: #00d2d3; --void: #4b4b4b; 
+            --glitched: #00ff41; --paradox: #ff00ff; --absolute: #ffffff;
+        }
+
+        body { font-family: 'Inter', sans-serif; background: #020204; color: white; margin: 0; display: flex; flex-direction: column; align-items: center; user-select: none; overflow-x: hidden; }
+        
+        .dashboard { width: 100%; display: flex; justify-content: center; gap: 10px; padding: 12px 0; background: #08080c; border-bottom: 2px solid #1a1a2e; position: sticky; top: 0; z-index: 1000; }
+        .stat-indicator { background: #11111d; border: 1px solid #333; padding: 6px 12px; border-radius: 4px; font-size: 0.65rem; font-weight: 800; color: #888; }
+        .game-logo { font-size: 1.6rem; font-weight: 900; letter-spacing: 8px; color: #fff; margin: 20px 0 5px 0; cursor: pointer; transition: 0.3s; }
+        .game-logo:active { transform: scale(0.95); opacity: 0.5; }
+        
+        #debug-indicator { color: #ff4757; font-size: 0.7rem; font-weight: 900; display: none; margin-bottom: 10px; text-shadow: 0 0 10px #ff4757; }
+
+        .header { width: 100%; max-width: 600px; padding: 15px; display: flex; justify-content: space-between; align-items: center; }
+        .roll-area { height: 320px; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle, #0f0f1a 0%, #020204 100%); border-bottom: 1px solid #111; }
+        
+        #display-name { font-size: 3.2rem; font-weight: 900; margin: 0; text-align: center; min-height: 100px; text-shadow: 0 0 20px rgba(255,255,255,0.1); display: flex; align-items: center; }
+        
+        .roll-btn { background: #fff; color: #000; border: none; padding: 18px 70px; font-size: 1.3rem; font-weight: 900; border-radius: 4px; cursor: pointer; transition: 0.2s; box-shadow: 0 0 20px rgba(255,255,255,0.1); }
+        .roll-btn:disabled { opacity: 0.2; transform: scale(0.98); }
+
+        .tabs { display: flex; gap: 8px; margin: 25px 0; }
+        .tabs button { background: #0a0a0f; border: 1px solid #222; color: #555; padding: 12px 24px; cursor: pointer; font-weight: 900; font-size: 0.75rem; border-radius: 4px; }
+        .tabs button.active { background: #111; color: #fff; border-color: #6c5ce7; }
+
+        .panel { display: none; width: 92%; max-width: 900px; padding-bottom: 120px; }
+        .panel.active { display: block; }
+
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 15px; }
+        .card { background: #08080c; border: 1px solid #1a1a2e; padding: 15px; border-radius: 8px; text-align: center; position: relative; }
+        .card.is-equipped { border: 2px solid #6c5ce7; box-shadow: 0 0 20px rgba(108, 92, 231, 0.2); }
+        
+        .btn-action { width: 100%; margin-top: 8px; padding: 10px; font-size: 0.7rem; font-weight: 900; cursor: pointer; border: none; border-radius: 4px; background: #1a1a2e; color: #eee; }
+        .btn-equip { background: #6c5ce7; color: white; }
+        .btn-equip.active { background: #e74c3c; }
+
+        .shop-card { background: #08080c; border: 1px solid #1a1a2e; padding: 20px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-radius: 8px; }
+        .shop-card button { background: #6c5ce7; color: white; border: none; padding: 12px 25px; font-weight: 900; border-radius: 5px; cursor: pointer; }
+        .perm-tag { background: #ff4757; color: white; font-size: 0.55rem; padding: 2px 5px; border-radius: 3px; margin-left: 8px; vertical-align: middle; }
+
+        .version-tag { position: fixed; bottom: 10px; right: 10px; font-size: 0.6rem; color: #222; font-weight: 900; pointer-events: none; }
+    </style>
+</head>
+<body>
+
+    <div class="dashboard">
+        <div class="stat-indicator">LUCK: <span id="dash-luck">100%</span></div>
+        <div class="stat-indicator">SPD: <span id="dash-speed">1s</span></div>
+        <div class="stat-indicator">REBIRTH: <span id="dash-rebirth" style="color:#f1c40f">0</span></div>
+    </div>
+
+    <div class="game-logo" id="logo" onclick="handleLogoClick()">LUCK RNG</div>
+    <div id="debug-indicator">DEBUG MODE ACTIVE</div>
+
+    <div class="header">
+        <div style="font-weight: 900; font-size: 1.4rem; color:#00ff88">$ <span id="coins">0</span></div>
+        <div style="font-size: 0.75rem; color: #666; text-align: right;">INCOME: <br><span id="income" style="color:#fff; font-size: 1rem;">0.0</span>/s</div>
+    </div>
+
+    <div class="roll-area">
+        <div id="equipped-label" style="font-size:0.75rem; font-weight:900; color:#6c5ce7; margin-bottom:10px; text-transform:uppercase;">NONE EQUIPPED</div>
+        <div id="display-name">READY</div>
+        <button class="roll-btn" id="roll-btn" onclick="startSpin()">SPIN</button>
+        <div style="margin-top:20px; font-size:0.8rem; color:#444; font-weight:bold; display:flex; align-items:center; gap:10px;">
+            AUTO-SPIN <input type="checkbox" id="auto-toggle" onchange="toggleAuto()">
+        </div>
+    </div>
+
+    <div class="tabs">
+        <button class="active" onclick="showPanel('inv', this)">STORAGE</button>
+        <button onclick="showPanel('shop', this)">UPGRADES</button>
+        <button onclick="showPanel('index', this)">COLLECTION</button>
+    </div>
+
+    <div id="inv" class="panel active">
+        <div style="display:flex; justify-content: space-between; align-items:center; margin-bottom: 20px;">
+            <div style="font-size: 0.8rem; font-weight: 900;">CAPACITY: <span id="count">0</span> / <span id="max-inv">50</span></div>
+            <button onclick="sellAll()" style="background:transparent; border:1px solid #ff4757; color:#ff4757; padding:8px 15px; font-size:0.65rem; font-weight:900; cursor:pointer; border-radius:4px;">SELL UNLOCKED</button>
+        </div>
+        <div class="grid" id="inv-grid"></div>
+    </div>
+
+    <div id="shop" class="panel">
+        <div class="shop-card" style="border-left: 5px solid #ff4757;">
+            <div><strong>Storage Pouch</strong><span class="perm-tag">VAULTED</span><br><small>Survives Rebirth</small></div>
+            <button onclick="buyUpgrade('inv')">$<span id="cost-inv">5000</span></button>
+        </div>
+        <div class="shop-card" style="border-left: 5px solid #ff4757;">
+            <div><strong>Auto-Spin Module</strong><span class="perm-tag">VAULTED</span><br><small>Survives Rebirth</small></div>
+            <button onclick="buyUpgrade('auto')">$<span id="cost-auto">1000</span></button>
+        </div>
+        <div class="shop-card">
+            <div>Luck Relic (+10%)<br><small>Level <span id="lvl-luck">0</span></small></div>
+            <button onclick="buyUpgrade('luck')">$<span id="cost-luck">100</span></button>
+        </div>
+        <div class="shop-card">
+            <div>Chronos Key (-0.04s)<br><small>Level <span id="lvl-speed">0</span></small></div>
+            <button onclick="buyUpgrade('speed')">$<span id="cost-speed">500</span></button>
+        </div>
+        <div class="shop-card" style="border: 2px solid #f1c40f; margin-top: 30px; background: rgba(241, 196, 15, 0.05);">
+            <div><strong style="color:#f1c40f">ASCENSION</strong><br><small>Reset Luck/Speed. Keep all Titles.</small></div>
+            <button onclick="rebirth()" style="background:#f1c40f; color:#000">$<span id="cost-rebirth">50000</span></button>
+        </div>
+    </div>
+
+    <div id="index" class="panel"><div class="grid" id="index-grid"></div></div>
+    <div class="version-tag">v0.5.1 [LEXICON]</div>
+
+    <script>
+        const RARITIES = {
+            COMMON: { c: 100, col: "#95a5a6", base: 1, titles: ["Dusty", "Plain", "Boring", "Average", "Simple", "Lazy", "Weak", "Peasant", "Worker", "Commoner", "Citizen", "Stone", "Leaf", "Twig", "Grass", "Pebble", "Sand", "Dirt", "Mud", "Fog", "Vague", "Tired", "Quiet", "Static", "Local", "Minor", "Pale", "Small"] },
+            UNCOMMON: { c: 25, col: "#2ecc71", base: 15, titles: ["Brave", "Swift", "Sharp", "Solid", "Hardy", "Agile", "Worthy", "Scout", "Adventurer", "Fighter", "Aspiring", "Nimble", "Steady", "Vital", "Keen", "Sturdy", "Rugged", "Tough", "Vivid", "Brash", "Spry", "Bold", "Hearty", "Rookie"] },
+            RARE: { c: 5, col: "#3498db", base: 100, titles: ["Silver", "Explorer", "Scholar", "Aura", "Noble", "Knight", "Mage", "Rogue", "Paladin", "Slayer", "Warden", "Elite", "Exotic", "Veteran", "Guardian", "Herald", "Seeker", "Wanderer", "Siren", "Falcon", "Cobalt", "Azure", "Rime", "Frost"] },
+            EPIC: { c: 1, col: "#9b59b6", base: 600, titles: ["Shadow", "Phantom", "Wraith", "Frost", "Flame", "Storm", "Abyss", "Chaos", "Vortex", "Nebula", "Specter", "Astral", "Void-Touched", "Cursed", "Enchanted", "Lunar", "Solar", "Obsidian", "Onyx", "Thunder", "Inferno", "Glacier", "Toxic", "Gloom"] },
+            LEGENDARY: { c: 0.12, col: "#f1c40f", base: 3000, titles: ["Dragon Lord", "Sun King", "Immortal", "Executioner", "Sovereign", "Overlord", "Grandmaster", "Titan", "Vanquisher", "Draco", "Eclipse", "Celestial", "Highborn", "Reign", "Kingpin", "Empirical", "Gilded", "Aurelian", "Ancient", "Primal"] },
+            MYTHIC: { c: 0.01, col: "#e74c3c", base: 18000, titles: ["World Eater", "Star Born", "Deity", "Demi-God", "Olympian", "Phoenix", "Kraken", "Anubis", "Osiris", "Ragnarok", "Seraph", "Cherub", "Ifrit", "Behemoth", "Leviathan", "Zodiac", "Orion", "Chronos", "Atlas", "Gaia", "Hyperion", "Prometheus"] },
+            GODLY: { c: 0.001, col: "#fd79a8", base: 120000, titles: ["Reality Glitch", "Timeline Weaver", "Architect", "Omniscient", "The Creator", "Fate Spinner", "Ethereal", "Divinity", "Sacred", "Hallowed", "Karma", "Nirvana", "Infinite", "Everlasting", "Alpha", "Omega", "Aeon", "Cosmic", "Prime"] },
+            VOID: { c: 0.0002, col: "#4b4b4b", base: 650000, titles: ["Null", "Zero", "Oblivion", "Anti-Matter", "Dark Star", "Vacuum", "Eternal Night", "Silence", "Abyssal", "Nonexistence", "Void-Gazer", "Hollow", "Fathomless", "Stygian", "Umbra", "Nightfall", "Forgotten"] },
+            GLITCHED: { c: 0.00005, col: "#00ff41", base: 3000000, titles: ["<ERR>", "NULL_PTR", "SYS_FAIL", "STACK_OVER", "404_NOT_FOUND", "CORRUPTED", "OVERFLOW", "FATAL_EXC", "HARDWARE_FAIL", "BLUE_SCREEN", "MALWARE", "DATA_GHOST", "DEBUG_LINE", "ROOT_USER"] },
+            PARADOX: { c: 0.00001, col: "#ff00ff", base: 15000000, titles: ["Grandfather", "Time Loop", "Infinite Mirror", "Schrodinger", "Twin Soul", "Both & Neither", "Recursion", "Self-Solving", "Inverted", "Impossible", "Timeless", "Future-Past", "Broken Clock", "Mirror-World"] },
+            ABSOLUTE: { c: 0.000001, col: "#ffffff", base: 150000000, titles: ["THE ONE", "TRUE END", "GENESIS", "REVELATION", "THE PLAYER", "GOD OF THE MACHINE", "THE AUTHOR", "DREAMER", "EXILED", "TRANSCENDENT", "ULTIMATE", "ZERO POINT", "OMNIPOTENT"] }
+        };
+
+        let state = {
+            coins: 0, rebirths: 0,
+            lvls: { luck: 0, speed: 0, auto: 0, inv: 0 },
+            costs: { luck: 100, speed: 500, auto: 1000, inv: 5000, rebirth: 50000 },
+            inv: [], discovered: new Set(), equippedId: null,
+            spinning: false, autoOn: false, lastRoll: 0, debug: false
+        };
+
+        function getStats() {
+            return {
+                luck: (1 + (state.lvls.luck * 0.1)) * (1 + (state.rebirths * 2)),
+                speed: Math.max(0.1, 1.0 - (state.lvls.speed * 0.045)),
+                maxInv: 50 + (state.lvls.inv * 50)
+            };
+        }
+
+        function startSpin() {
+            if (state.spinning || state.inv.length >= getStats().maxInv) return;
+            state.spinning = true; updateUI();
+            let ticks = 0;
+            const anim = setInterval(() => {
+                const keys = ["COMMON", "UNCOMMON", "RARE"];
+                const r = RARITIES[keys[Math.floor(Math.random()*3)]];
+                const d = document.getElementById('display-name');
+                d.innerText = r.titles[Math.floor(Math.random()*r.titles.length)];
+                d.style.color = r.col;
+                if (++ticks > 12) { clearInterval(anim); finalizeRoll(); }
+            }, 60);
+        }
+
+        function finalizeRoll() {
+            const stats = getStats();
+            let roll = (Math.random() * 100) / stats.luck;
+            let rKey = "COMMON";
+            for (let k of Object.keys(RARITIES).reverse()) { if (roll <= RARITIES[k].c) { rKey = k; break; } }
+            const title = RARITIES[rKey].titles[Math.floor(Math.random() * RARITIES[rKey].titles.length)];
+            state.inv.push({ id: Date.now() + Math.random(), name: title, rarity: rKey, val: RARITIES[rKey].base, locked: false });
+            state.discovered.add(title);
+            const d = document.getElementById('display-name');
+            d.innerText = title; d.style.color = RARITIES[rKey].col;
+            state.spinning = false; state.lastRoll = Date.now();
+            updateUI();
+        }
+
+        function equip(id) { state.equippedId = (state.equippedId === id) ? null : id; updateUI(); }
+        function lock(id) { const i = state.inv.find(x => x.id === id); if(i) i.locked = !i.locked; updateUI(); }
+        
+        function sellAll() {
+            let gain = 0;
+            state.inv = state.inv.filter(item => {
+                if (item.locked || item.id === state.equippedId) return true;
+                gain += item.val; return false;
+            });
+            state.coins += gain; updateUI();
+        }
+
+        function buyUpgrade(type) {
+            if (state.coins >= state.costs[type] || state.debug) {
+                if(!state.debug) state.coins -= state.costs[type];
+                state.lvls[type]++;
+                state.costs[type] = Math.floor(state.costs[type] * 1.95);
+                updateUI();
+            }
+        }
+
+        function rebirth() {
+            if (state.coins >= state.costs.rebirth || state.debug) {
+                state.rebirths++;
+                state.coins = 0;
+                const pInv = state.lvls.inv, pInvC = state.costs.inv;
+                const pAuto = state.lvls.auto, pAutoC = state.costs.auto;
+                state.lvls = { luck: 0, speed: 0, auto: pAuto, inv: pInv };
+                state.costs = { luck: 100, speed: 500, auto: pAutoC, inv: pInvC, rebirth: Math.floor(state.costs.rebirth * 9.5) };
+                updateUI();
+            }
+        }
+
+        function updateUI() {
+            const stats = getStats();
+            if(state.debug) state.coins = 9e15;
+            document.getElementById('coins').innerText = Math.floor(state.coins).toLocaleString();
+            document.getElementById('dash-luck').innerText = Math.round(stats.luck * 100) + "%";
+            document.getElementById('dash-speed').innerText = stats.speed.toFixed(2) + "s";
+            document.getElementById('dash-rebirth').innerText = state.rebirths;
+            document.getElementById('count').innerText = state.inv.length;
+            document.getElementById('max-inv').innerText = stats.maxInv;
+            document.getElementById('roll-btn').disabled = state.spinning || state.inv.length >= stats.maxInv;
+
+            ['luck', 'speed', 'auto', 'inv'].forEach(k => {
+                const b = document.querySelector(`button[onclick*="'${k}'"] span`);
+                if(b) b.innerText = state.costs[k].toLocaleString();
+                const l = document.getElementById(`lvl-${k}`);
+                if(l) l.innerText = state.lvls[k];
+            });
+            document.getElementById('cost-rebirth').innerText = state.costs.rebirth.toLocaleString();
+
+            const eq = state.inv.find(i => i.id === state.equippedId);
+            document.getElementById('equipped-label').innerText = eq ? `EQUIPPED: ${eq.name}` : "NONE EQUIPPED";
+            document.getElementById('income').innerText = eq ? (eq.val * 0.15).toLocaleString(undefined, {minimumFractionDigits: 1}) : "0.0";
+
+            const grid = document.getElementById('inv-grid');
+            grid.innerHTML = '';
+            state.inv.slice().reverse().forEach(item => {
+                const isEq = item.id === state.equippedId;
+                grid.innerHTML += `<div class="card ${isEq?'is-equipped':''}">
+                    <div style="font-size:0.55rem; color:${RARITIES[item.rarity].col}; font-weight:900;">${item.rarity}</div>
+                    <div style="font-size:0.9rem; font-weight:bold; margin:6px 0;">${item.name}</div>
+                    <div style="font-size:0.65rem; color:#00ff88">+$${(item.val*0.15).toLocaleString()}/s</div>
+                    <div style="display:flex; gap:5px; margin-top:10px">
+                        <button class="btn-action" onclick="lock(${item.id})">${item.locked?'🔒':'🔓'}</button>
+                        <button class="btn-action btn-equip ${isEq?'active':''}" onclick="equip(${item.id})">${isEq?'OFF':'EQUIP'}</button>
+                    </div></div>`;
+            });
+        }
+
+        function showPanel(id, btn) {
+            document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
+            document.getElementById(id).classList.add('active'); btn.classList.add('active');
+            if(id === 'index') renderIndex();
+        }
+
+        function renderIndex() {
+            const grid = document.getElementById('index-grid'); grid.innerHTML = '';
+            Object.keys(RARITIES).forEach(r => {
+                RARITIES[r].titles.forEach(t => {
+                    const has = state.discovered.has(t);
+                    grid.innerHTML += `<div class="card" style="opacity:${has?1:0.1}; border-color:${has?RARITIES[r].col:'#111'}">
+                        <div style="font-size:0.75rem; color:${has?RARITIES[r].col:'#444'}">${has?t:'???'}</div>
+                    </div>`;
+                });
+            });
+        }
+
+        function toggleAuto() {
+            if(state.lvls.auto === 0 && !state.debug) { alert("Unlock Auto-Spin Module!"); document.getElementById('auto-toggle').checked = false; return; }
+            state.autoOn = document.getElementById('auto-toggle').checked;
+        }
+
+        let logoClicks = 0;
+        function handleLogoClick() {
+            if(++logoClicks >= 3) {
+                state.debug = !state.debug;
+                document.getElementById('debug-indicator').style.display = state.debug ? 'block' : 'none';
+                logoClicks = 0; updateUI();
+            }
+            setTimeout(() => logoClicks = 0, 800);
+        }
+
+        setInterval(() => {
+            const eq = state.inv.find(i => i.id === state.equippedId);
+            if(eq) { state.coins += (eq.val * 0.15) / 10; updateUI(); }
+        }, 100);
+
+        setInterval(() => {
+            if(state.autoOn && !state.spinning) {
+                const delay = Math.max(50, 1100 - (state.lvls.auto * 170));
+                if(Date.now() - state.lastRoll >= (state.debug ? 50 : delay)) startSpin();
+            }
+        }, 100);
+
+        updateUI();
+    </script>
+</body>
+</html>
